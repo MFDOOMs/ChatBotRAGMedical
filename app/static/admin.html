@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Chatbot (demo)</title>
+<style>
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:#1d2430; background:#f6f7f9; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; background:#fff; border-bottom:1px solid #d9dee7; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 auto 0 0; }
+  section { margin:16px; padding:16px; background:#fff; border:1px solid #d9dee7; border-radius:8px; overflow-x:auto; }
+  h2 { font-size:15px; margin:0 0 10px; } h3 { font-size:14px; margin:14px 0 6px; }
+  form, .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  label { display:flex; flex-direction:column; font-size:13px; } label.inline { flex-direction:row; gap:6px; align-items:center; }
+  input, select, button, textarea { font:inherit; padding:6px 8px; border:1px solid #d9dee7; border-radius:6px; }
+  textarea { width:100%; min-height:70px; box-sizing:border-box; }
+  button { cursor:pointer; background:#fff; } button.primary { background:#0b6b5c; color:#fff; border-color:#0b6b5c; }
+  :focus-visible { outline:3px solid #1a73e8; outline-offset:2px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px; border-top:1px solid #d9dee7; vertical-align:top; }
+  .status { font-weight:600; } .pending, .baru { color:#8a6d00; } .approved, .selesai { color:#0b6b5c; } .rejected, .inactive { color:#b3261e; }
+  #msg { margin:16px; } .muted { color:#5a6475; font-size:12px; }
+  .row { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; align-items:center; }
+  .bubble { border:1px solid #d9dee7; border-radius:8px; padding:8px 12px; margin:6px 0; white-space:pre-wrap; }
+  .bubble.user { background:#e6f2ef; } .bubble.flag { border:2px solid #b3261e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Admin Chatbot <span class="muted">(demo)</span></h1>
+  <label class="inline">Admin dev <select id="user"><option>admin-1</option><option>admin-2</option></select></label>
+  <a href="/">Ke chat</a>
+</header>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<section>
+  <h2>Unggah paper (PDF, maks. 20 MB)</h2>
+  <form id="upload">
+    <label>File PDF<input type="file" name="file" accept="application/pdf" required></label>
+    <label>Judul<input name="title" required></label>
+    <label>Penulis<input name="authors" required></label>
+    <label>Tahun<input name="year" type="number" min="1900" max="2100" required></label>
+    <label>Jurnal<input name="journal" required></label>
+    <label>DOI<input name="doi"></label>
+    <label>Topik<input name="topic" required></label>
+    <div style="align-self:end"><button class="primary">Unggah</button></div>
+  </form>
+  <p class="muted">Paper baru berstatus "Menunggu persetujuan" dan harus disetujui Admin Chatbot lain sebelum dipakai menjawab. Untuk banyak paper sekaligus, pakai <code>scripts.ingest</code>.</p>
+</section>
+
+<section>
+  <h2>Daftar paper</h2>
+  <label class="inline"><input type="checkbox" id="due"> Hanya yang perlu ditinjau ulang (2 tahun sejak tinjauan terakhir)</label>
+  <table><thead><tr><th>ID</th><th>Paper</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="papers"></tbody></table>
+</section>
+
+<section>
+  <h2>Laporan pengguna</h2>
+  <table><thead><tr><th>ID</th><th>Kategori</th><th>Status</th><th>Waktu</th><th></th></tr></thead><tbody id="reports"></tbody></table>
+  <div id="report"></div>
+</section>
+
+<section>
+  <h2>Statistik (90 hari terakhir)</h2>
+  <label class="inline">Per <select id="group"><option value="day">hari</option><option value="week">minggu</option><option value="month">bulan</option></select></label>
+  <table><thead><tr><th>Periode</th><th>Pengguna</th><th>Pertanyaan</th><th>Ditolak</th><th>Laporan</th><th>Membantu</th><th>Tidak membantu</th></tr></thead><tbody id="stats"></tbody></table>
+</section>
+
+<section>
+  <h2>Pesan baku</h2>
+  <p class="muted">Menerbitkan versi baru disclaimer atau kebijakan privasi membuat semua pengguna diminta menyetujui ulang.</p>
+  <div id="canned"></div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LABEL = { pending: "Menunggu persetujuan", approved: "Disetujui", rejected: "Ditolak", inactive: "Nonaktif",
+                baru: "Baru", ditinjau: "Ditinjau", selesai: "Selesai" };
+const FIELDS = ["title", "authors", "year", "journal", "doi", "topic"];
+const when = d => new Date(d).toLocaleString("id-ID");
+let papers = [];
+
+async function api(method, path, body, isForm) {
+  const headers = { "X-Dev-User": $("#user").value };
+  if (body && !isForm) headers["Content-Type"] = "application/json";
+  const r = await fetch(path, { method, headers, body: isForm ? body : body && JSON.stringify(body) });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || r.statusText));
+  return data;
+}
+const say = (text, bad) => { $("#msg").textContent = text; $("#msg").style.color = bad ? "#b3261e" : "#0b6b5c"; };
+const guard = fn => async (...a) => { try { await fn(...a); } catch (err) { say(err.message, true); } };
+
+// Two-click confirm instead of a browser dialog.
+function armed(btn) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = "1"; const old = btn.textContent; btn.textContent = "Yakin?";
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 3000);
+  return false;
+}
+
+// ---------- papers ----------
+async function loadPapers() {
+  papers = await api("GET", "/admin/papers" + ($("#due").checked ? "?review_due=true" : ""));
+  $("#papers").innerHTML = papers.map(p => {
+    const b = (act, text) => `<button data-act="${act}" data-id="${p.id}">${text}</button>`;
+    const acts = {
+      pending: b("approve", "Setujui") + `<span class="row"><input placeholder="Alasan penolakan" id="r${p.id}" aria-label="Alasan penolakan">${b("reject", "Tolak")}</span>`,
+      approved: b("deactivate", "Nonaktifkan") + b("review", "Tandai sudah ditinjau"),
+      inactive: b("activate", "Aktifkan kembali"),
+    }[p.status] || "";
+    return `<tr><td>${p.id}</td><td id="p${p.id}"><strong>${esc(p.title)}</strong><br><span class="muted">${esc(p.authors)} (${p.year}), ${esc(p.journal)}${p.doi ? " &middot; " + esc(p.doi) : ""} &middot; ${esc(p.topic)}<br>
+      Diunggah ${esc(p.uploaded_by)}${p.approved_by ? " &middot; ditinjau " + esc(p.approved_by) : ""}${p.last_reviewed_at ? " &middot; tinjauan terakhir " + when(p.last_reviewed_at) : ""}${p.rejection_reason ? " &middot; alasan: " + esc(p.rejection_reason) : ""}</span></td>
+      <td class="status ${p.status}">${LABEL[p.status]}</td>
+      <td><div class="row">${acts}</div><div class="row">${b("pdf", "Buka PDF")}${b("edit", "Ubah")}${b("delete", "Hapus")}</div></td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="muted">Tidak ada paper.</td></tr>`;
+}
+
+function editForm(p) {
+  $(`#p${p.id}`).innerHTML = `<div class="grid">${FIELDS.map(f =>
+      `<label>${f}<input id="e-${f}" value="${esc(p[f])}" ${f === "year" ? 'type="number"' : ""}></label>`).join("")}</div>
+    <div class="row"><button class="primary" data-act="save" data-id="${p.id}">Simpan</button><button data-act="cancel">Batal</button></div>`;
+  $("#e-title").focus();
+}
+
+$("#papers").addEventListener("click", guard(async e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const { act } = b.dataset, id = +b.dataset.id;
+  if (act === "cancel") return loadPapers();
+  if (act === "edit") return editForm(papers.find(p => p.id === id));
+  if (act === "pdf") {  // fetched with the auth header, then opened as a blob
+    const r = await fetch(`/admin/papers/${id}/pdf`, { headers: { "X-Dev-User": $("#user").value } });
+    if (!r.ok) throw new Error("PDF tidak dapat dibuka");
+    return void window.open(URL.createObjectURL(await r.blob()), "_blank", "noopener");
+  }
+  if (act === "delete" && !armed(b)) return;
+  b.disabled = true;
+  say(act === "approve" || act === "activate" ? "Mengindeks paper ke File Search, bisa sampai 1 menit..." : "Memproses...");
+  try {
+    if (act === "save") await api("PATCH", `/admin/papers/${id}`, Object.fromEntries(FIELDS.map(f =>
+        [f, f === "year" ? +$(`#e-${f}`).value : $(`#e-${f}`).value])));
+    else if (act === "delete") await api("DELETE", `/admin/papers/${id}`);
+    else await api("POST", `/admin/papers/${id}/${act}`, act === "reject" ? { reason: $(`#r${id}`).value } : undefined);
+    say("Berhasil."); await loadPapers();
+  } finally { b.disabled = false; }
+}));
+
+$("#upload").onsubmit = guard(async e => {
+  e.preventDefault();
+  const r = await api("POST", "/admin/papers", new FormData(e.target), true);
+  say("Paper diunggah, menunggu persetujuan admin lain." + (r.warnings.length ? " Peringatan: " + r.warnings.join("; ") : ""), r.warnings.length > 0);
+  e.target.reset(); loadPapers();
+});
+
+// ---------- reports ----------
+async function loadReports() {
+  const rows = await api("GET", "/admin/reports");
+  $("#reports").innerHTML = rows.map(r => `<tr><td>${r.id}</td><td>${esc(r.category.replaceAll("_", " "))}</td>
+    <td class="status ${r.status}">${LABEL[r.status]}${r.reviewer ? ` <span class="muted">(${esc(r.reviewer)})</span>` : ""}</td>
+    <td>${when(r.created_at)}</td><td><button data-open="${r.id}">Buka</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Belum ada laporan.</td></tr>`;
+}
+
+async function openReport(id) {
+  const r = await api("GET", `/admin/reports/${id}`);
+  $("#report").innerHTML = `<h3>Laporan ${r.id}: ${esc(r.category.replaceAll("_", " "))}</h3>
+    <p class="muted">Tanpa identitas pelapor. Nomor telepon, email, dan NIK disamarkan otomatis.</p>
+    ${r.note ? `<p><strong>Catatan pelapor:</strong> ${esc(r.note)}</p>` : ""}
+    ${r.messages.map(m => `<div class="bubble ${m.sender} ${m.id === r.message_id ? "flag" : ""}">
+      <span class="muted">${m.sender === "user" ? "Pengguna" : "Chatbot" + (m.response_type ? " &middot; " + esc(m.response_type) : "")}${m.id === r.message_id ? " &middot; DILAPORKAN" : ""}</span>
+${esc(m.content)}${m.citations.map(c => `
+<span class="muted">[${c.number}] ${esc(c.title)}, hlm. ${c.page_number ?? "-"}: "${esc((c.quote || "").replace(/\s+/g, " ").slice(0, 300))}"</span> <button data-off="${c.paper_id}">Nonaktifkan paper ${c.paper_id}</button>`).join("")}${m.trace ? `
+<span class="muted">Jejak: paper ${esc(m.trace.paper_ids.join(", "))} &middot; model ${esc(m.trace.model)} &middot; prompt ${esc(m.trace.prompt_version)} &middot; ${when(m.trace.created_at)}</span>` : ""}</div>`).join("")}
+    <div class="row">Ubah status: ${["baru", "ditinjau", "selesai"].map(s =>
+      `<button data-status="${s}" data-id="${r.id}" ${s === r.status ? "disabled" : ""}>${LABEL[s]}</button>`).join("")}</div>`;
+}
+
+$("#reports").addEventListener("click", guard(async e => {
+  const b = e.target.closest("[data-open]"); if (b) await openReport(+b.dataset.open);
+}));
+$("#report").addEventListener("click", guard(async e => {
+  const s = e.target.closest("[data-status]"), off = e.target.closest("[data-off]");
+  if (s) { await api("POST", `/admin/reports/${s.dataset.id}/status`, { status: s.dataset.status }); say("Status laporan diubah."); await openReport(+s.dataset.id); await loadReports(); }
+  if (off && armed(off)) { await api("POST", `/admin/papers/${off.dataset.off}/deactivate`); say(`Paper ${off.dataset.off} dinonaktifkan.`); await loadPapers(); }
+}));
+
+// ---------- statistics ----------
+async function loadStats() {
+  const iso = d => d.toISOString().slice(0, 10), end = new Date(), start = new Date(end - 90 * 864e5);
+  const rows = await api("GET", `/admin/stats?start=${iso(start)}&end=${iso(end)}&group=${$("#group").value}`);
+  $("#stats").innerHTML = rows.map(r => `<tr><td>${r.period}</td><td>${r.users}</td><td>${r.questions}</td><td>${r.refused_pct}%</td>
+    <td>${r.reports}</td><td>${r.helpful}</td><td>${r.unhelpful}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="muted">Belum ada data.</td></tr>`;
+}
+
+// ---------- canned messages ----------
+async function loadCanned() {
+  const rows = await api("GET", "/admin/canned-messages");
+  $("#canned").innerHTML = rows.map(c => `<h3>${esc(c.kind)} <span class="muted">versi ${c.version}${c.version ? "" : " (draf bawaan)"}</span></h3>
+    <textarea id="c-${c.kind}" aria-label="Teks ${esc(c.kind)}">${esc(c.text)}</textarea>
+    <div class="row"><button data-kind="${c.kind}">Terbitkan versi baru</button></div>`).join("");
+}
+$("#canned").addEventListener("click", guard(async e => {
+  const b = e.target.closest("[data-kind]"); if (!b || !armed(b)) return;
+  const r = await api("POST", "/admin/canned-messages", { kind: b.dataset.kind, text: $(`#c-${b.dataset.kind}`).value });
+  say(`Teks ${r.kind} versi ${r.version} diterbitkan.`); await loadCanned();
+}));
+
+const loadAll = guard(() => Promise.all([loadPapers(), loadReports(), loadStats(), loadCanned()]));
+$("#user").onchange = loadAll;
+$("#due").onchange = guard(loadPapers);
+$("#group").onchange = guard(loadStats);
+loadAll();
+</script>
+</body>
+</html>

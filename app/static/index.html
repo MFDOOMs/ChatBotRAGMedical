@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Chatbot Edukasi Kesehatan (prototype)</title>
+<style>
+  @font-face { font-family:Atkinson; src:url(/static/fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; font-display:swap; }
+  @font-face { font-family:Atkinson; src:url(/static/fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; font-display:swap; }
+  /* The marker yellow means one thing everywhere: this is the part the paper says. */
+  :root { color-scheme:light dark; --fg:#12211d; --muted:#51625c; --line:#d5dedA; --bg:#fff; --side:#eef3f0; --mine:#dfeae5;
+          --accent:#0b5d4e; --on-accent:#fff; --mark:#ffe066; --on-mark:#1d1a05; --red:#b3261e; --red-bg:#fdeeec; --shade:rgba(10,25,20,.5); }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6eeea; --muted:#9db0a8; --line:#2b3a35; --bg:#101816; --side:#16211d; --mine:#1f3029;
+            --accent:#6fcfb8; --on-accent:#06201a; --mark:#e9c945; --red:#ff8a80; --red-bg:#331917; --shade:rgba(0,0,0,.65); }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 Atkinson, system-ui, sans-serif; color:var(--fg); background:var(--bg); height:100dvh; display:flex; overflow:hidden; }
+  button, select, textarea, input { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:var(--bg); border-radius:8px; padding:8px 14px; min-height:44px; }
+  button:hover { border-color:var(--accent); }
+  button:active { transform:translateY(1px); }
+  button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  button.plain { border-color:transparent; background:none; }
+  button.plain:hover { background:var(--mine); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  a { color:var(--accent); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  small, .muted { color:var(--muted); font-size:14px; }
+  h1, h2, h3 { line-height:1.25; text-wrap:balance; }
+  [hidden] { display:none !important; }
+
+  nav { width:272px; flex:none; background:var(--side); display:flex; flex-direction:column; min-height:0; }
+  nav h1 { font-size:18px; margin:0; padding:20px 20px 14px; }
+  nav > .primary { margin:0 16px 14px; }
+  nav ul { list-style:none; margin:0; padding:0 8px; overflow:auto; flex:1; }
+  nav li { display:flex; align-items:center; border-radius:8px; }
+  nav li.active { background:var(--mine); }
+  nav li button { border:0; background:none; }
+  nav li button.open { flex:1; min-width:0; text-align:left; padding:8px 4px 8px 12px; line-height:1.35; font-size:15px; }
+  nav li button.open span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  nav li button.del { color:var(--muted); padding:0 12px; font-size:14px; }
+  nav footer { padding:12px 16px 16px; border-top:1px solid var(--line); display:grid; gap:4px; font-size:15px; }
+  nav footer label { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:44px; }
+  nav footer select { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:6px 8px; min-height:36px; }
+  nav footer .row { display:flex; justify-content:space-between; align-items:center; }
+  nav footer .row a, nav footer .row button { padding:10px 0; min-height:44px; }
+
+  #chat { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #bar { display:none; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  #scroll { flex:1; overflow:auto; }
+  #messages, .dock > * { width:100%; max-width:760px; margin-inline:auto; padding-inline:24px; }
+  #messages { padding-block:40px 24px; display:flex; flex-direction:column; gap:28px; }
+  .msg p { margin:0 0 12px; } .msg p:last-child { margin:0; }
+  .msg.user { align-self:flex-end; max-width:85%; background:var(--mine); padding:10px 16px; border-radius:14px 14px 4px 14px; overflow-wrap:anywhere; }
+  .msg.bot > p:first-child { font-size:20px; line-height:1.5; }
+  .msg.bot ul { margin:0 0 12px; padding-left:20px; } .msg.bot li { margin-bottom:8px; }
+  .cite { min-height:0; border:0; background:var(--mark); color:var(--on-mark); font-size:13px; font-weight:700; line-height:1; padding:4px 7px; margin-left:4px; border-radius:4px; vertical-align:2px; position:relative; }
+  .cite::after { content:""; position:absolute; inset:-9px -4px; }
+  .cite[aria-expanded="true"] { outline:2px solid var(--fg); }
+  .refs { margin-top:18px; border-top:1px solid var(--line); }
+  .refs button { display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:baseline; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; padding:10px 4px; font-size:15px; line-height:1.4; }
+  .refs button:hover { background:var(--side); }
+  .refs b { background:var(--mark); color:var(--on-mark); border-radius:4px; padding:0 6px; font-size:13px; }
+  .acts { margin-top:12px; display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+  .acts button { font-size:15px; padding:6px 10px; }
+  .acts button[aria-pressed="true"] { background:var(--mine); font-weight:700; }
+  .acts .consultLink { margin-left:auto; font-size:15px; padding:10px 0; }
+  .emergency { border:2px solid var(--red); background:var(--red-bg); border-radius:12px; padding:20px; }
+  .emergency h2 { color:var(--red); font-size:22px; margin:0 0 8px; }
+  .emergency a { display:block; text-decoration:none; text-align:center; border-radius:8px; padding:12px; margin-top:10px; border:2px solid var(--red); color:var(--red); font-weight:700; }
+  .emergency a.main { background:var(--red); color:var(--bg); font-size:20px; padding:16px; }
+  .start { margin-block:auto; padding-top:8vh; }
+  .start h2 { font-size:clamp(28px, 4vw, 40px); margin:0 0 12px; letter-spacing:-.01em; }
+  .start p { max-width:52ch; margin:0 0 28px; color:var(--muted); }
+  .start button { display:block; width:100%; text-align:left; border:0; border-top:1px solid var(--line); border-radius:0; padding:14px 4px; }
+  .start button:last-child { border-bottom:1px solid var(--line); }
+  .start button:hover { background:var(--side); padding-left:12px; }
+  .dock { padding-bottom:14px; }
+  #status { padding-block:0 10px; }
+  #limit { padding-block:12px; }
+  form { position:relative; }
+  .box { display:flex; align-items:flex-end; gap:8px; border:1px solid var(--muted); border-radius:14px; padding:8px; background:var(--bg); }
+  .box:focus-within { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+  textarea { width:100%; resize:none; background:none; border:0; padding:8px; }
+  #input { outline:0; min-height:44px; max-height:160px; field-sizing:content; }
+  .under { display:flex; justify-content:space-between; gap:16px; padding-top:8px; font-size:14px; color:var(--muted); line-height:1.4; }
+  .under button { min-height:0; padding:0; border:0; background:none; text-decoration:underline; color:inherit; }
+
+  #panel { width:min(46vw, 680px); flex:none; border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:var(--side); }
+  #panel header { display:flex; align-items:flex-start; gap:12px; padding:16px 20px 12px; }
+  #panel h2 { font-size:17px; margin:0; flex:1; }
+  #panel .body { padding:0 20px 20px; overflow:auto; flex:1; }
+  #panel .body p { margin:0 0 12px; font-size:15px; }
+  #panel blockquote { margin:0 0 16px; font-size:16px; } #panel blockquote mark { background:var(--mark); color:var(--on-mark); padding:2px 0; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  #page { border:1px solid var(--line); background:#fff; min-height:200px; overflow:auto; color:#51625c; }
+  #page img { display:block; width:100%; cursor:zoom-in; } #page.big img { width:180%; cursor:zoom-out; }
+  #panel label { display:block; margin:0 0 14px; font-size:15px; } #panel select, #panel textarea { width:100%; background:var(--bg); border:1px solid var(--muted); border-radius:8px; padding:8px; min-height:44px; }
+  #panel label.check { display:flex; gap:10px; align-items:center; } #panel label.check input { width:20px; height:20px; }
+
+  dialog { border:0; border-radius:14px; background:var(--bg); color:var(--fg); max-width:580px; padding:28px; }
+  dialog::backdrop { background:var(--shade); }
+  dialog h2 { margin:0 0 10px; font-size:26px; } dialog h3 { margin:18px 0 6px; font-size:17px; } dialog p { margin:0 0 12px; }
+  @media (max-width: 1100px) { #panel { position:fixed; inset:0 0 0 auto; width:min(100%, 680px); z-index:10; box-shadow:0 0 0 100vmax var(--shade); } }
+  @media (max-width: 800px) {
+    #bar { display:flex; } #bar h1 { flex:1; margin:0; font-size:17px; }
+    nav { position:fixed; inset:0 auto 0 0; width:min(320px, 88vw); z-index:9; transform:translateX(-100%); visibility:hidden; transition:transform .2s, visibility .2s; }
+    nav.show { transform:none; visibility:visible; box-shadow:0 0 0 100vmax var(--shade); }
+    #messages, .dock > * { padding-inline:16px; } #messages { padding-block:24px; }
+    #panel { box-shadow:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Riwayat percakapan">
+  <h1>Chatbot Edukasi Kesehatan</h1>
+  <button class="primary" id="newConv">Percakapan baru</button>
+  <ul id="convs"></ul>
+  <footer>
+    <label>Gaya penjelasan <select id="mode"><option value="awam">Awam</option><option value="teknis">Teknis</option></select></label>
+    <label>User dev <select id="user"><option>user-1</option><option>admin-1</option><option>admin-2</option></select></label>
+    <div class="row"><a href="/static/admin.html">Halaman admin</a><button class="plain" id="delAll">Hapus semua</button></div>
+  </footer>
+</nav>
+<main id="chat">
+  <div id="bar"><button class="plain" id="menuBtn" aria-expanded="false" aria-controls="nav">Riwayat</button><h1>Chatbot Edukasi</h1></div>
+  <div id="scroll"><div id="messages" aria-live="polite"></div></div>
+  <div class="dock">
+    <div id="status" class="muted" role="status" hidden></div>
+    <div id="limit" hidden>Batas 20 pertanyaan pada percakapan ini telah tercapai. <button id="limitNew" class="primary">Mulai percakapan baru</button></div>
+    <form id="form">
+      <div class="box">
+        <textarea id="input" rows="1" maxlength="500" placeholder="Tulis pertanyaan kesehatan" aria-label="Pertanyaan"></textarea>
+        <button class="primary" id="send">Kirim</button>
+      </div>
+      <div class="under"><span>Edukasi umum, bukan pengganti dokter. Darurat: hubungi 119. <button type="button" id="infoBtn">Selengkapnya</button></span><span id="count">0/500</span></div>
+    </form>
+  </div>
+</main>
+<aside id="panel" hidden aria-label="Sumber jawaban"></aside>
+<dialog id="consent" aria-labelledby="consentTitle"><div id="consentText"></div><button class="primary" id="agree">Saya setuju</button></dialog>
+<script>
+const $ = s => document.querySelector(s);
+const EXAMPLES = ["Bagaimana cara mencegah hipertensi?", "Makanan apa yang sebaiknya dibatasi penderita hipertensi?",
+                  "Apakah olahraga bisa menurunkan tekanan darah?", "Apa faktor risiko hipertensi di Indonesia?"];
+let current = null, messages = [], coords = {}, consentInfo = null, pageUrl = null;
+// FR-11: location only picks the nearest branch on the emergency card. Denied or unavailable: the server falls back.
+if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+  p => { coords = { lat: p.coords.latitude, lon: p.coords.longitude }; }, () => {});
+
+async function send(method, path, body) {
+  const r = await fetch(path, { method, headers: { "X-Dev-User": $("#user").value, "Content-Type": "application/json" },
+                                body: body ? JSON.stringify(body) : undefined });
+  if (r.ok) return r;
+  const data = await r.json().catch(() => ({}));
+  throw Object.assign(new Error(data.detail || r.statusText), { status: r.status });
+}
+async function api(method, path, body) {
+  const r = await send(method, path, body);
+  return r.status === 204 ? null : r.json();
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = d => new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+
+// Model output is untrusted: escape first, then apply a tiny markdown subset.
+function render(text, msgId) {
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/\[(\d+)\]/g, (_, n) => `<button class="cite" data-msg="${msgId}" data-n="${n}" aria-expanded="false" aria-label="Buka sumber ${n}">${n}</button>`);
+  let html = "", list = false;
+  for (const line of text.split("\n")) {
+    const item = line.match(/^\s*[*-]\s+(.*)/);
+    if (item) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(item[1])}</li>`; continue; }
+    if (list) { html += "</ul>"; list = false; }
+    if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+function emergencyCard(m) {
+  const c = m.emergency_contacts;
+  const branch = c.phone_igd ? `<a class="main" href="tel:${esc(c.phone_igd)}">Telepon IGD ${esc(c.branch)}: ${esc(c.phone_igd)}</a>
+    <a href="tel:${esc(c.phone_clinic)}">Telepon Klinik: ${esc(c.phone_clinic)}</a>` : "";
+  return `<div class="msg emergency" role="alert"><h2>Perhatian: kemungkinan kondisi darurat</h2><p>${esc(m.content)}</p>
+    ${branch}<a class="${branch ? "" : "main"}" href="tel:${esc(c.phone_national)}">Telepon ${esc(c.phone_national)}</a></div>`;
+}
+
+function messageHtml(m) {
+  if (m.sender === "user") return `<div class="msg user">${esc(m.content)}</div>`;
+  if (m.response_type === "emergency") return emergencyCard(m);
+  let html = `<div class="msg bot">${render(m.content, m.id)}`;
+  if (m.citations.length) html += `<div class="refs">${m.citations.map(c =>
+      `<button data-msg="${m.id}" data-n="${c.number}"><b>${c.number}</b><span>${esc(c.title)}</span><small>${c.year}, hlm. ${c.page_number ?? "-"}</small></button>`).join("")}</div>`;
+  const consult = m.response_type === "answer" || m.response_type === "diagnosis" ? `<a href="#telemedisin" class="consultLink">Konsultasi dengan dokter</a>` : "";
+  return html + `<div class="acts"><button class="plain" data-rate="1" data-msg="${m.id}" aria-pressed="${m.rating === true}">Membantu</button>
+    <button class="plain" data-rate="0" data-msg="${m.id}" aria-pressed="${m.rating === false}">Tidak membantu</button>
+    <button class="plain" data-report="${m.id}">Laporkan</button>${consult}</div></div>`;
+}
+
+function showMessages() {
+  const box = $("#messages");
+  if (!messages.length) {
+    box.innerHTML = `<div class="start"><h2>Apa yang ingin Anda ketahui tentang hipertensi?</h2>
+      <p>Jawaban hanya diambil dari paper yang telah disetujui. Klik nomor kuning untuk melihat kalimat aslinya di halaman paper.</p>
+      ${EXAMPLES.map(q => `<button>${esc(q)}</button>`).join("")}</div>`;
+    box.querySelectorAll(".start button").forEach(b => b.onclick = () => ask(b.textContent));
+  } else box.innerHTML = messages.map(messageHtml).join("");
+  // Start the newest answer at the top of the view: it is read from its first line, not its last.
+  const last = box.querySelector(".msg.user:nth-last-of-type(2)");
+  $("#scroll").scrollTop = last ? last.offsetTop - $("#scroll").offsetTop - 16 : 0;
+}
+
+function setLimit(reached) {
+  $("#limit").hidden = !reached;
+  $("#send").disabled = $("#input").disabled = reached;
+}
+
+async function loadList() {
+  const convs = await api("GET", "/conversations");
+  $("#convs").innerHTML = convs.map(c => `<li class="${current && c.id === current.id ? "active" : ""}">
+      <button class="open" data-id="${c.id}"><span>${esc(c.title)}</span><small>Terhapus ${fmtDate(c.deletion_date)}</small></button>
+      <button class="del" data-id="${c.id}" aria-label="Hapus percakapan: ${esc(c.title)}">Hapus</button></li>`).join("");
+  $("#convs").querySelectorAll(".open").forEach(b => b.onclick = () => openConv(+b.dataset.id));
+  $("#convs").querySelectorAll(".del").forEach(b => b.onclick = async () => {
+    if (!confirmInline(b)) return;
+    await api("DELETE", `/conversations/${b.dataset.id}`);
+    if (current && current.id === +b.dataset.id) newConversation();
+    loadList();
+  });
+}
+
+// Two-click confirm instead of a browser dialog (FR-19 asks for confirmation).
+function confirmInline(btn) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = "1"; const old = btn.textContent; btn.textContent = "Yakin?";
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 3000);
+  return false;
+}
+
+async function openConv(id) {
+  current = await api("GET", `/conversations/${id}`);
+  messages = current.messages;
+  setLimit(current.limit_reached); closePanel(); showMessages(); loadList(); toggleNav(false);
+}
+
+function newConversation() {
+  current = null; messages = []; closePanel(); setLimit(false); showMessages(); loadList(); toggleNav(false);
+}
+
+async function ask(text) {
+  text = text.trim(); if (!text || $("#send").disabled) return;
+  const status = $("#status"), start = Date.now();
+  const tick = () => { status.textContent = `Mencari di paper dan mencocokkan jawaban dengan sumbernya. ${Math.round((Date.now() - start) / 1000)} detik`; };
+  // Shown right away. It is replaced by the stored message, or taken out again if sending fails.
+  if (!messages.length) $("#messages").innerHTML = "";
+  $("#messages").insertAdjacentHTML("beforeend", `<div class="msg user">${esc(text)}</div>`);
+  $("#scroll").scrollTop = $("#scroll").scrollHeight;
+  $("#input").value = ""; updateCount();
+  status.hidden = false; tick(); $("#send").disabled = true;
+  status.setAttribute("aria-live", "off");  // or a screen reader would read out every second
+  const timer = setInterval(tick, 1000);
+  try {
+    if (!current) current = await api("POST", "/conversations");
+    const r = await api("POST", `/conversations/${current.id}/messages`, { text, ...coords });
+    messages.push(r.user_message, r.bot_message);
+    setLimit(r.limit_reached);
+    status.hidden = true;
+    showMessages(); loadList();
+  } catch (e) {
+    showMessages();
+    status.setAttribute("aria-live", "polite");
+    status.innerHTML = `${esc(e.message)} <button id="retry">Kirim ulang</button>`;
+    $("#input").value = text; updateCount();
+    $("#retry").onclick = () => ask($("#input").value);
+    if (e.status === 409) setLimit(true);
+    if (e.status === 403) checkConsent();
+  } finally {
+    clearInterval(timer);
+    if ($("#limit").hidden) $("#send").disabled = false;
+  }
+}
+
+async function showCitation(msgId, n) {
+  const m = messages.find(x => x.id === msgId); const c = m && m.citations.find(x => x.number === n);
+  if (!c) return;
+  const link = c.doi ? `<a href="https://doi.org/${encodeURI(c.doi)}" target="_blank" rel="noopener">Buka paper</a>` : "";
+  openPanel(c.title, `<p class="muted">${esc(c.authors)} (${c.year}). <em>${esc(c.journal)}</em>, halaman ${c.page_number ?? "-"}. ${link}</p>
+    <blockquote lang="en"><mark>${esc((c.quote || "").replace(/\s+/g, " "))}</mark></blockquote><div id="page">Memuat halaman...</div>`);
+  document.querySelectorAll(".cite").forEach(b => b.setAttribute("aria-expanded", +b.dataset.msg === msgId && +b.dataset.n === n));
+  const box = $("#page");
+  try {
+    const r = await send("GET", `/conversations/${current.id}/messages/${msgId}/citations/${n}/page.png`);
+    const url = URL.createObjectURL(await r.blob());
+    if (!box.isConnected) return URL.revokeObjectURL(url);  // another source was opened meanwhile
+    pageUrl = url;
+    box.innerHTML = `<img src="${url}" alt="Halaman ${c.page_number} dengan kutipan yang ditandai kuning">`;
+    const img = box.firstChild, body = $("#panel .body");
+    await img.decode();
+    body.scrollTop = box.offsetTop - body.offsetTop + img.height * r.headers.get("X-Quote-Top") - body.clientHeight / 3;
+    img.onclick = () => box.classList.toggle("big");
+  } catch (e) { box.textContent = e.message; }
+}
+
+let opener = null;
+function openPanel(title, html) {
+  if ($("#panel").hidden) opener = document.activeElement;
+  if (pageUrl) { URL.revokeObjectURL(pageUrl); pageUrl = null; }
+  $("#panel").innerHTML = `<header><h2>${esc(title)}</h2><button id="closePanel">Tutup</button></header><div class="body">${html}</div>`;
+  $("#panel").hidden = false; $("#closePanel").onclick = closePanel; $("#closePanel").focus();
+}
+function closePanel() {
+  if ($("#panel").hidden) return;
+  $("#panel").hidden = true;
+  document.querySelectorAll('.cite[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", false));
+  if (opener && opener.isConnected) opener.focus();
+}
+function toggleNav(show) { $("#nav").classList.toggle("show", show); $("#menuBtn").setAttribute("aria-expanded", $("#nav").classList.contains("show")); }
+
+// FR-20: category, range of messages sent along, optional note, and explicit agreement before sending.
+function showReport(msgId) {
+  const opts = messages.map((m, i) => `<option value="${m.id}" ${m.id === msgId ? "selected" : ""}>${i + 1}. ${m.sender === "user" ? "Anda" : "Chatbot"}: ${esc(m.content.slice(0, 40))}</option>`).join("");
+  openPanel("Laporkan jawaban", `
+    <label>Kategori <select id="rCat"><option value="jawaban_salah">Jawaban salah</option><option value="sitasi_tidak_sesuai">Sitasi tidak sesuai</option>
+      <option value="berpotensi_berbahaya">Berpotensi berbahaya</option><option value="lainnya">Lainnya</option></select></label>
+    <label>Dari pesan <select id="rFrom">${opts}</select></label>
+    <label>Sampai pesan <select id="rTo">${opts}</select></label>
+    <label>Catatan (opsional) <textarea id="rNote" maxlength="500"></textarea></label>
+    <p class="muted">Pesan dalam rentang ini akan dikirim ke Admin Chatbot tanpa nama dan email Anda, untuk memperbaiki jawaban atau paper yang bermasalah. Jangan menulis data pribadi di dalam pertanyaan.</p>
+    <label class="check"><input type="checkbox" id="rOk"> Saya setuju pesan tersebut dikirim</label>
+    <button class="primary" id="rSend">Kirim laporan</button> <span id="rMsg" role="status"></span>`);
+  $("#rCat").focus();
+  $("#rSend").onclick = async () => {
+    if (!$("#rOk").checked) { $("#rMsg").textContent = "Centang persetujuan terlebih dahulu."; return; }
+    try {
+      await api("POST", `/conversations/${current.id}/reports`, { message_id: msgId, from_message_id: +$("#rFrom").value,
+        to_message_id: +$("#rTo").value, category: $("#rCat").value, note: $("#rNote").value || null, consent: true });
+      openPanel("Laporan terkirim", "<p>Terima kasih. Admin Chatbot akan meninjaunya.</p>");
+    } catch (e) { $("#rMsg").textContent = e.message; }
+  };
+}
+
+// FR-03: nothing can be sent until the current disclaimer and privacy policy are accepted.
+async function checkConsent() {
+  const c = consentInfo = await api("GET", "/consent");
+  $("#mode").value = c.language_mode;
+  if (!c.accepted) showConsent(false);
+}
+function showConsent(accepted) {
+  const c = consentInfo, box = $("#consent");
+  if (!c || box.open) return;
+  $("#consentText").innerHTML = `<h2 id="consentTitle">${accepted ? "Tentang chatbot ini" : "Sebelum mulai"}</h2><p>${esc(c.disclaimer.text)}</p>
+    <h3>Kebijakan privasi</h3><p>${esc(c.privacy.text)}</p>`;
+  $("#agree").textContent = accepted ? "Tutup" : "Saya setuju";
+  box.oncancel = e => { if (!accepted) e.preventDefault(); };
+  $("#agree").onclick = async () => {
+    if (!accepted) await api("POST", "/consent", { disclaimer_version: c.disclaimer.version, privacy_version: c.privacy.version });
+    c.accepted = true; box.close(); $("#input").focus();
+  };
+  box.showModal();
+}
+
+function updateCount() { $("#count").textContent = `${$("#input").value.length}/500`; }
+
+$("#messages").addEventListener("click", async e => {
+  const b = e.target.closest(".cite, .refs button"); if (b) return showCitation(+b.dataset.msg, +b.dataset.n);
+  const f = e.target.closest("[data-report]"); if (f) return showReport(+f.dataset.report);
+  const r = e.target.closest("[data-rate]"); if (!r) return;
+  const m = messages.find(x => x.id === +r.dataset.msg), helpful = r.dataset.rate === "1";
+  await api("PUT", `/conversations/${current.id}/messages/${m.id}/rating`, { helpful });
+  m.rating = helpful;
+  r.parentElement.querySelectorAll("[data-rate]").forEach(x => x.setAttribute("aria-pressed", x === r));
+});
+$("#form").onsubmit = e => { e.preventDefault(); ask($("#input").value); };
+$("#input").addEventListener("input", updateCount);
+$("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form").requestSubmit(); } });
+$("#newConv").onclick = $("#limitNew").onclick = newConversation;
+$("#delAll").onclick = async e => { if (!confirmInline(e.target)) return; await api("DELETE", "/conversations"); newConversation(); };
+$("#user").onchange = () => { closePanel(); newConversation(); checkConsent(); };
+// FR-22: only the writing style changes; claims and citations come from the same papers.
+$("#mode").onchange = async e => {
+  try { await api("PUT", "/language-mode", { mode: e.target.value }); }
+  catch (err) { $("#status").hidden = false; $("#status").textContent = err.message; }
+};
+$("#menuBtn").onclick = () => toggleNav();
+$("#infoBtn").onclick = () => showConsent(consentInfo?.accepted);
+// A tap on the shade beside an open drawer lands on the page behind it.
+$("#chat").addEventListener("click", e => { if ($("#nav").classList.contains("show") && !e.target.closest("#menuBtn")) toggleNav(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#consent").open) { toggleNav(false); closePanel(); } });
+document.addEventListener("click", e => { if (e.target.closest(".consultLink")) { e.preventDefault(); alertInline(); } });
+function alertInline() { $("#status").hidden = false; $("#status").textContent = "Prototype: tombol ini nanti membuka fitur telemedisin."; }
+newConversation();
+checkConsent();
+</script>
+</body>
+</html>
