@@ -146,7 +146,7 @@ const $ = s => document.querySelector(s);
 const EXAMPLES = ["Bagaimana cara mencegah hipertensi?", "Makanan apa yang sebaiknya dibatasi penderita hipertensi?",
                   "Apakah olahraga bisa menurunkan tekanan darah?", "Apa faktor risiko hipertensi di Indonesia?"];
 let current = null, messages = [], coords = {}, consentInfo = null, pageUrl = null;
-// FR-11: location only picks the nearest branch on the emergency card. Denied or unavailable: the server falls back.
+// Location only picks the nearest branch on the emergency card. Denied or unavailable: the server falls back.
 if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
   p => { coords = { lat: p.coords.latitude, lon: p.coords.longitude }; }, () => {});
 
@@ -230,7 +230,7 @@ async function loadList() {
   });
 }
 
-// Two-click confirm instead of a browser dialog (FR-19 asks for confirmation).
+// Two-click confirm instead of a browser dialog before deleting.
 function confirmInline(btn) {
   if (btn.dataset.armed) return true;
   btn.dataset.armed = "1"; const old = btn.textContent; btn.textContent = "Yakin?";
@@ -317,7 +317,7 @@ function closePanel() {
 }
 function toggleNav(show) { $("#nav").classList.toggle("show", show); $("#menuBtn").setAttribute("aria-expanded", $("#nav").classList.contains("show")); }
 
-// FR-20: category, range of messages sent along, optional note, and explicit agreement before sending.
+// Category, range of messages sent along, optional note, and explicit agreement before sending.
 function showReport(msgId) {
   const opts = messages.map((m, i) => `<option value="${m.id}" ${m.id === msgId ? "selected" : ""}>${i + 1}. ${m.sender === "user" ? "Anda" : "Chatbot"}: ${esc(m.content.slice(0, 40))}</option>`).join("");
   openPanel("Laporkan jawaban", `
@@ -340,7 +340,7 @@ function showReport(msgId) {
   };
 }
 
-// FR-03: nothing can be sent until the current disclaimer and privacy policy are accepted.
+// Nothing can be sent until the current disclaimer and privacy policy are accepted.
 async function checkConsent() {
   const c = consentInfo = await api("GET", "/consent");
   $("#mode").value = c.language_mode;
@@ -377,7 +377,7 @@ $("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shift
 $("#newConv").onclick = $("#limitNew").onclick = newConversation;
 $("#delAll").onclick = async e => { if (!confirmInline(e.target)) return; await api("DELETE", "/conversations"); newConversation(); };
 $("#user").onchange = () => { closePanel(); newConversation(); checkConsent(); };
-// FR-22: only the writing style changes; claims and citations come from the same papers.
+// Only the writing style changes; claims and citations come from the same papers.
 $("#mode").onchange = async e => {
   try { await api("PUT", "/language-mode", { mode: e.target.value }); }
   catch (err) { $("#status").hidden = false; $("#status").textContent = err.message; }

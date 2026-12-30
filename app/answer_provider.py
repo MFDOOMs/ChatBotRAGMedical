@@ -1,4 +1,4 @@
-"""The answer module (NFR-10). Everything that talks to the retrieval/answer provider lives behind AnswerProvider,
+"""The answer module. Everything that talks to the retrieval/answer provider lives behind AnswerProvider,
 so swapping Gemini File Search for something else touches only this file."""
 import logging
 import time
@@ -15,11 +15,11 @@ from app.guardrails import CATEGORIES
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "p4"  # the trace stores f"{PROMPT_VERSION}-{mode}" (FR-22)
+PROMPT_VERSION = "p4"  # the trace stores f"{PROMPT_VERSION}-{mode}"
 REFUSAL_TOKEN = "TIDAK_ADA_REFERENSI"
 
 # p2: p1's "refuse if the documents aren't enough" made Flash-Lite refuse every subgroup question (diagnostic
-# 2026-11-17: the elderly follow-up, though papers 8 and 11 cover older adults). FR-14 wants answer + limitation.
+# 2026-11-17: the elderly follow-up, though papers 8 and 11 cover older adults). It should answer and state the limitation.
 ANSWER_PROMPT = f"""Kamu asisten edukasi kesehatan untuk aplikasi klinik.
 - Jawab HANYA dari dokumen hasil File Search. Jangan memakai pengetahuanmu sendiri.
 - Balas persis {REFUSAL_TOKEN} hanya jika dokumen sama sekali tidak membahas topik pertanyaan.
@@ -29,7 +29,7 @@ ANSWER_PROMPT = f"""Kamu asisten edukasi kesehatan untuk aplikasi klinik.
 - Jika sumber hanya meneliti kelompok tertentu (misalnya orang dewasa, lansia, atau pasien hipertensi), sebutkan batasan itu.
 - Jangan memberi diagnosis, resep, atau dosis obat."""
 
-# FR-22: the mode swaps one phrase; retrieval, grounding check and citations are the same. p3 added a separate style
+# The mode swaps one phrase; retrieval, grounding check and citations are the same. p3 added a separate style
 # instruction and Flash-Lite then refused the plain food question 9 of 10 times (p2 wording: 3 of 5 answered,
 # A/B 2026-11-18). So awam is exactly the p2 sentence, and teknis changes only that phrase.
 MODES = ("awam", "teknis")
@@ -98,11 +98,11 @@ class AnswerProvider(Protocol):
         """One of guardrails.CATEGORIES."""
 
     def answer(self, question: str, history: list[tuple[str, str]], mode: str = "awam") -> AnswerResult:
-        """history: earlier turns as (role, text), role 'user' or 'bot'. mode: one of MODES (FR-22)."""
+        """history: earlier turns as (role, text), role 'user' or 'bot'. mode: one of MODES."""
 
 
 def _log_usage(call: str, resp) -> None:
-    """Token counts per provider call, for the cost estimate (no content, NFR-04). Retrieved chunks bill as input."""
+    """Token counts per provider call, for the cost estimate (no content). Retrieved chunks bill as input."""
     u = getattr(resp, "usage_metadata", None)
     if u is not None:
         # tool = retrieved File Search chunks, billed as input on top of the prompt
@@ -175,7 +175,7 @@ class GeminiFileSearchProvider(GeminiClassifier):
         self.client.file_search_stores.documents.delete(name=doc_id, config={"force": True})
 
     def _standalone(self, question: str, history: list[tuple[str, str]]) -> str:
-        """FR-07: retrieval only sees the latest turn, so a follow-up like "kalau untuk lansia?" retrieves poorly
+        """Retrieval only sees the latest turn, so a follow-up like "kalau untuk lansia?" retrieves poorly
         (P3 run: refused once, 3 chunks vs 7 for the written-out question). Rewrite it first; on failure keep the original."""
         if not history:
             return question

@@ -1,4 +1,4 @@
-"""Admin Chatbot: report review (FR-28), canned messages (D-12), statistics (FR-29)."""
+"""Admin side: report review, canned messages, statistics."""
 import json
 from datetime import date, datetime, timezone
 from typing import Literal
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/admin", tags=["admin: reports, texts, statistics"])
 
 
 # ---------- reports ----------
-# Admins reach chat content only through these rows: a masked copy without any user id (NFR-04, FR-28).
+# Admins reach chat content only through these rows: a masked copy without any user id.
 
 def _report_out(r: Report, detail: bool = False) -> dict:
     out = {"id": r.id, "message_id": r.message_id, "category": r.category, "status": r.status,
@@ -75,7 +75,7 @@ def list_canned(admin: User = Depends(require_admin), db: Session = Depends(get_
 
 @router.post("/canned-messages", status_code=201)
 def publish_canned(body: CannedIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """New version of a text. A new disclaimer or privacy version makes every user accept again (FR-03)."""
+    """New version of a text. A new disclaimer or privacy version makes every user accept again."""
     version = g.canned(db, body.kind)[1] + 1
     db.add(CannedMessage(kind=body.kind, text=body.text.strip(), version=version, created_by=admin.id))
     db.commit()

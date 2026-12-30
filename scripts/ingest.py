@@ -8,7 +8,7 @@ CSV columns (header row required): file,title,authors,year,journal,doi,topic
 
 Without --approve-as the papers are stored as "Menunggu persetujuan" and wait for approval in the admin UI.
 With it they are approved and indexed right away: that calls the AI provider, and the approver must differ
-from the uploader (FR-30). Safe to rerun: a paper already in the corpus (same DOI, or same title when there is
+from the uploader. Safe to rerun: a paper already in the corpus (same DOI, or same title when there is
 no DOI) is not uploaded twice, and one still pending is picked up where it stopped."""
 import argparse
 import csv
@@ -34,7 +34,7 @@ def main() -> int:
     ap.add_argument("--approve-as", default=None)
     args = ap.parse_args()
     if args.approve_as == args.uploader:
-        sys.exit("--approve-as must be a different admin from --uploader (FR-30)")
+        sys.exit("--approve-as must be a different admin from --uploader")
 
     failed = 0
     with open(args.csv, newline="", encoding="utf-8-sig") as f, SessionLocal() as db:

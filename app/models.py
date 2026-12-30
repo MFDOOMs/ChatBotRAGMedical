@@ -1,4 +1,4 @@
-"""Tables follow the doc's data list (D-02 to D-10, D-12, D-13). Users are not stored: they come from the account module (D-01)."""
+"""Database tables. Users are not stored: they come from the JWT."""
 from datetime import date, datetime
 
 from sqlalchemy import JSON, REAL, Date, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func, text
@@ -17,7 +17,7 @@ class Paper(Base):
     authors: Mapped[str] = mapped_column(Text)
     year: Mapped[int]
     journal: Mapped[str] = mapped_column(Text)
-    doi: Mapped[str | None] = mapped_column(String(255), index=True)  # not unique: FR-26 only warns on duplicates
+    doi: Mapped[str | None] = mapped_column(String(255), index=True)  # not unique: an upload only warns on duplicates
     topic: Mapped[str] = mapped_column(String(100))
     pdf_path: Mapped[str] = mapped_column(Text)
     # pending | approved | rejected | inactive | deleted (soft: old citations still need the metadata)
@@ -107,7 +107,7 @@ class Citation(Base):
 
 
 class AnswerTrace(Base):
-    """NFR-11 / D-06: which papers, model, and prompt produced an answer."""
+    """Which papers, model, and prompt produced an answer."""
     __tablename__ = "answer_traces"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -119,7 +119,7 @@ class AnswerTrace(Base):
 
 
 class Rating(Base):
-    """D-07: helpful / not helpful, one per bot message."""
+    """Helpful / not helpful, one per bot message."""
     __tablename__ = "ratings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -129,8 +129,8 @@ class Rating(Base):
 
 
 class Report(Base):
-    """D-08. Deliberately no user id and no foreign key to messages: the masked copy lives apart from the
-    user's history, so deleting the conversation (FR-19, FR-32) does not touch a report still under review."""
+    """Deliberately no user id and no foreign key to messages: the masked copy lives apart from the
+    user's history, so deleting the conversation does not touch a report still under review."""
     __tablename__ = "reports"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -145,7 +145,7 @@ class Report(Base):
 
 
 class UserProfile(Base):
-    """D-02: which disclaimer / privacy policy versions the user accepted, and when (FR-03), and the FR-22 mode."""
+    """Which disclaimer / privacy policy versions the user accepted, and when, and the explanation style."""
     __tablename__ = "user_profiles"
 
     user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -156,7 +156,7 @@ class UserProfile(Base):
 
 
 class CannedMessage(Base):
-    """D-12: versioned fixed texts. With no row for a kind, the draft default in guardrails.py is version 0."""
+    """Versioned fixed texts. With no row for a kind, the draft default in guardrails.py is version 0."""
     __tablename__ = "canned_messages"
     __table_args__ = (UniqueConstraint("kind", "version"),)
 
@@ -169,7 +169,7 @@ class CannedMessage(Base):
 
 
 class Branch(Base):
-    """D-10: a local copy of the clinic branch master data, loaded with scripts.load_branches."""
+    """A local copy of the clinic branch master data, loaded with scripts.load_branches."""
     __tablename__ = "branches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -182,7 +182,7 @@ class Branch(Base):
 
 
 class StatDaily(Base):
-    """D-13: counters written when the event happens, so FR-32 deletion never shrinks the statistics."""
+    """Counters written when the event happens, so the 6-month deletion never shrinks the statistics."""
     __tablename__ = "stats_daily"
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
@@ -191,7 +191,7 @@ class StatDaily(Base):
 
 
 class UserDay(Base):
-    """Questions per user per day: the active-user count (FR-29) and the daily question limit. Hashed id, no content."""
+    """Questions per user per day: the active-user count and the daily question limit. Hashed id, no content."""
     __tablename__ = "user_days"
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)

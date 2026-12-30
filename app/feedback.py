@@ -1,4 +1,4 @@
-"""User side of consent (FR-03, FR-17), ratings and reports (FR-20)."""
+"""User side of consent, ratings and reports."""
 import json
 from datetime import datetime, timezone
 from typing import Literal
@@ -47,7 +47,7 @@ class ModeIn(BaseModel):
 
 @router.put("/language-mode", status_code=204)
 def set_language_mode(body: ModeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """FR-22: lay or technical explanations. Stored in the D-02 profile, which exists once consent is given."""
+    """Lay or technical explanations. Stored in the user's profile, which exists once consent is given."""
     profile = db.get(UserProfile, user.id)
     if profile is None:
         raise HTTPException(403, "Setujui disclaimer dan kebijakan privasi terlebih dahulu.")
@@ -88,7 +88,7 @@ class ReportIn(BaseModel):
     to_message_id: int | None = None
     category: Literal["jawaban_salah", "sitasi_tidak_sesuai", "berpotensi_berbahaya", "lainnya"]
     note: str | None = Field(None, max_length=500)
-    consent: bool  # FR-20: the user agreed that this range goes to Admin Chatbot
+    consent: bool  # The user agreed that this range goes to an admin
 
 
 @router.post("/conversations/{conversation_id}/reports", status_code=201)
@@ -108,7 +108,7 @@ def report_message(conversation_id: int, body: ReportIn,
                 "created_at": m.created_at.isoformat(),
                 "citations": [{"number": c.number, "paper_id": c.paper_id, "title": c.paper.title,
                                "page_number": c.page_number, "quote": c.quote} for c in m.citations]}
-        if m.id == reported.id and m.trace:  # NFR-11: trace data only for the reported answer
+        if m.id == reported.id and m.trace:  # Trace data only for the reported answer
             item["trace"] = {"paper_ids": m.trace.paper_ids, "model": m.trace.model,
                              "prompt_version": m.trace.prompt_version, "created_at": m.trace.created_at.isoformat()}
         snapshot.append(item)

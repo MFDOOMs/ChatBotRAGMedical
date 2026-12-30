@@ -17,7 +17,7 @@ from app.db import get_db
 from app.feedback import router as feedback_router
 from app.papers import router as papers_router
 
-# Chat content is never passed to a logger anywhere in the app (NFR-04); access logs carry only paths.
+# Chat content is never passed to a logger anywhere in the app; access logs carry only paths.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
@@ -44,7 +44,7 @@ if settings.cors_origins:
 for router in (papers_router, admin_router, chat_router, feedback_router):
     app.include_router(router)
 
-# Demo UI served by the API itself; the product UI lives in the clinic app's frontend. It only works with DEV_LOGIN.
+# Demo UI served by the API itself. It only works with DEV_LOGIN.
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

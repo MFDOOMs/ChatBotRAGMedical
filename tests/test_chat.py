@@ -331,7 +331,7 @@ def test_provider_retries_the_search_once_without_repeating_the_rewrite(monkeypa
             calls.append("search" if config.tools else "rewrite")
             if config.tools:  # the search sees only the rewritten question, never the history
                 assert [c.parts[0].text for c in contents] == ["Pertanyaan mandiri?"]
-                assert config.system_instruction == answer_prompt(mode)  # FR-22 style reaches the answer call
+                assert config.system_instruction == answer_prompt(mode)  # the style reaches the answer call
             return searches.pop(0) if config.tools else NS(text="Pertanyaan mandiri?")
         provider = GeminiFileSearchProvider("no-key", "store")
         provider.client, provider._store_name = NS(models=NS(generate_content=generate_content)), "fileSearchStores/x"

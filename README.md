@@ -1,93 +1,16 @@
-# Health Education Chatbot
+# Medical RAG Chatbot
 
-Backend for the health-education chatbot module of a clinic app. Answers come only from approved papers. Every sentence quotes its source, is checked against that quote before it is shown, and links to the paper page with the quote marked. No diagnosis, prescriptions, or dosage advice.
+A chatbot that answers health questions in Indonesian. Answers come only from approved papers. Every sentence quotes its source, is checked against that quote before it is shown, and links to the paper page with the quote marked. No diagnosis, prescriptions, or dosage advice.
 
 ![The chat page: an answer with numbered sources on the left, and the cited paper page with the quote highlighted on the right](docs/chat.png)
 
-It is a prototype. The corpus is six open-access papers on hypertension, and no clinician has reviewed the answers.
+It is a personal project that started as a prototype during my internship. The corpus is six open-access papers on hypertension, no clinician has reviewed the answers, and it is not deployed.
 
 Our Postgres and the upload folder are the source of truth for the corpus. The search index is built from them and can be rebuilt at any time (`scripts.reindex`), so the AI API key or provider can change without losing papers.
 
-## Requirements
-- Python 3.12
-- Docker Desktop (running)
-
-## Setup (Windows, Git Bash)
-```bash
-cp .env.example .env              # then fill GEMINI_API_KEY
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-docker compose up -d              # Postgres 16 on localhost:5433
-.venv/Scripts/alembic upgrade head
-```
-
-Postgres is mapped to port **5433**, not 5432, so it doesn't clash with a natively installed Postgres.
-
-## Run
-```bash
-.venv/Scripts/uvicorn app.main:app --reload
-```
-- Chat demo: http://localhost:8000/ (pick the dev user in the sidebar)
-- Admin demo: http://localhost:8000/static/admin.html
-- API docs: http://localhost:8000/docs
-
-The demo UI is plain HTML/JS in `app/static/` with no build step and only works with `DEV_LOGIN=true`. The real UI belongs to the clinic app's frontend and talks to the same API with a Bearer token.
-
-## Adding papers
-One at a time: the admin page (upload as one admin, approve as another).
-
-Many at once: put the PDFs in a folder, write a CSV with the header `file,title,authors,year,journal,doi,topic`, then:
-```bash
-.venv/Scripts/python -m scripts.ingest papers.csv path/to/pdfs --uploader admin-1                        # stored, waiting for approval
-.venv/Scripts/python -m scripts.ingest papers.csv path/to/pdfs --uploader admin-1 --approve-as admin-2   # also approved + indexed
-```
-Storing a paper needs no AI call. Approving does: it splits the PDF into passages and embeds them (the free tier embeds 100 passages a minute, about two papers; the script waits). The script is safe to rerun; a paper already in the corpus is skipped and one still pending is picked up.
-
-The six CC BY hypertension seed papers (metadata in `scripts/seed_metadata.csv`):
-```bash
-mkdir -p uploads/seed
-for id in PMC9728935 PMC10456469 PMC12399580 PMC13350103 PMC6106720 PMC8955286; do
-  curl -s -o uploads/seed/$id.pdf "https://pmc-oa-opendata.s3.amazonaws.com/$id.1/$id.1.pdf"
-done
-.venv/Scripts/python -m scripts.ingest scripts/seed_metadata.csv uploads/seed --approve-as admin-2
-```
-
-## Changing the AI API
-Everything provider-specific is in `app/answer_provider.py`, `app/own_search.py` and the first block of `.env` (NFR-10).
-
-- **Search method:** `ANSWER_PROVIDER=own` (default) or `filesearch` for Gemini API File Search, the first version. Run `scripts.reindex` after switching.
-
-- **New key or new model, still Gemini:** edit `GEMINI_API_KEY` / `ANSWER_MODEL` / `CLASSIFIER_MODEL` in `.env` and restart. A new `EMBEDDING_MODEL`, or a new key with `filesearch` (its store belongs to the key's project), also needs a rebuilt index:
-  ```bash
-  .venv/Scripts/python -m scripts.reindex
-  ```
-- **Different provider:** write a class with the four methods of `AnswerProvider` (`index_paper`, `remove_paper`, `classify`, `answer`), return it from `get_provider()`, then run `scripts.reindex`. Nothing else changes. `answer` must return the retrieved chunks with `paper_id`, page, and text, plus which answer segments they support: the app refuses any answer without them.
-
-Checks against the real API (run these yourself, they spend quota):
-```bash
-.venv/Scripts/python -m scripts.spike         # File Search: latency, citations, page numbers, quotes
-.venv/Scripts/python -m scripts.try_chat      # one real conversation through the chat API
-.venv/Scripts/python -m scripts.eval          # 32 labelled cases: routing, latency, and every cited sentence judged against its page
-.venv/Scripts/python -m scripts.diagnose_followup  # why a follow-up gets refused: variants x trials, JSON in uploads/
-.venv/Scripts/python -m scripts.load_test 20 3  # NFR-05 shape with a fake 16 s AI: server overhead per request, no API calls
-```
-
-## Auth
-The service has no accounts of its own (K-08). It verifies the clinic app's JWT from `Authorization: Bearer ...` against `JWT_JWKS_URL`; the user id comes from `JWT_USER_CLAIM`, and a `JWT_ROLE_CLAIM` equal to `JWT_ADMIN_ROLE` means Admin Chatbot. Every other valid token is a Pengguna.
-
-With `DEV_LOGIN=true` (the default, for local work) the header `X-Dev-User` is also accepted:
-
-| ID | Role |
-|---|---|
-| `user-1` | Pengguna |
-| `admin-1` | Admin Chatbot |
-| `admin-2` | Admin Chatbot |
-
-Two admins exist so a paper can be approved by an admin other than its uploader (FR-30).
-
-## Answer pipeline
+## How an answer is made
 `POST /conversations/{id}/messages` runs, in order:
-1. Consent check (FR-03), the 20-question cap per conversation, the daily cap per user. The user's FR-22 mode (`awam` or `teknis`, stored on the profile, returned by `GET /consent`) picks the style line of the answer prompt; retrieval and citations are the same in both, and the trace stores `own1-awam` / `own1-teknis`.
+1. Consent check, the 20-question cap per conversation, the daily cap per user. The user's mode (`awam` for lay, `teknis` for technical) picks the style line of the answer prompt; retrieval and citations are the same in both.
 2. Emergency keywords (no network) -> emergency card with the nearest branch's numbers and 119.
 3. Phone numbers, emails, and NIK are masked; nothing identifying goes to the provider.
 4. Classifier -> emergency / off-topic / diagnosis-dose canned replies.
@@ -116,11 +39,97 @@ Any provider error returns 503 with a resend message and stores nothing.
 - A second judge, Gemini 3.7 Flash, gave File Search 45 of 57. Most of its unsupported sentences cited a page of the reference list.
 - Reading the 56 cited sentences of the current code by hand found a few that go further than their quote, such as "strength training" where the paper says "exercise". The checks lower the number of wrong claims; they don't bring it to zero.
 
-## Privacy (NFR-04)
+## Known issues
+- **It can sidestep the question.** Every claim is checked against its quote, but "is it safe?" can still get "it lowers blood pressure" plus a warning.
+- **The claim checker is a model.** It can pass a claim that goes slightly further than its quote.
+- **It can refuse a question it could answer.** The last three complete eval runs refused 0, 0 and 1 of the 18 answerable questions.
+- **It is slow on the free tier.** Answers took 4 to 48 s in the last eval runs, with a median of 8 to 14 s.
+- **The free quota is small.** One answer costs 4 to 6 generate calls and 1 embedding call. At 15 calls a minute per model that is about 3 questions a minute before calls move to `FALLBACK_MODEL`.
+- **It is not for real patients.** Google may use free-tier content, and human reviewers may read it. Masking removes phone numbers, emails and national ID numbers, not the health question itself. The Gemini terms also bar use in clinical practice.
+- **Known race.** Two simultaneous requests on the same conversation can both pass the 20-question check.
+
+## Requirements
+- Python 3.12
+- Docker Desktop (running)
+
+## Setup (Windows, Git Bash)
+```bash
+cp .env.example .env              # then fill GEMINI_API_KEY
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+docker compose up -d              # Postgres 16 on localhost:5433
+.venv/Scripts/alembic upgrade head
+```
+
+Postgres is mapped to port **5433**, not 5432, so it doesn't clash with a natively installed Postgres.
+
+## Run
+```bash
+.venv/Scripts/uvicorn app.main:app --reload
+```
+- Chat demo: http://localhost:8000/ (pick the dev user in the sidebar)
+- Admin demo: http://localhost:8000/static/admin.html
+- API docs: http://localhost:8000/docs
+
+The demo UI is plain HTML/JS in `app/static/` with no build step and only works with `DEV_LOGIN=true`.
+
+## Adding papers
+One at a time: the admin page (upload as one admin, approve as another).
+
+Many at once: put the PDFs in a folder, write a CSV with the header `file,title,authors,year,journal,doi,topic`, then:
+```bash
+.venv/Scripts/python -m scripts.ingest papers.csv path/to/pdfs --uploader admin-1                        # stored, waiting for approval
+.venv/Scripts/python -m scripts.ingest papers.csv path/to/pdfs --uploader admin-1 --approve-as admin-2   # also approved + indexed
+```
+Storing a paper needs no AI call. Approving does: it splits the PDF into passages and embeds them (the free tier embeds 100 passages a minute, about two papers; the script waits). The script is safe to rerun; a paper already in the corpus is skipped and one still pending is picked up.
+
+The six CC BY hypertension seed papers (metadata in `scripts/seed_metadata.csv`):
+```bash
+mkdir -p uploads/seed
+for id in PMC9728935 PMC10456469 PMC12399580 PMC13350103 PMC6106720 PMC8955286; do
+  curl -s -o uploads/seed/$id.pdf "https://pmc-oa-opendata.s3.amazonaws.com/$id.1/$id.1.pdf"
+done
+.venv/Scripts/python -m scripts.ingest scripts/seed_metadata.csv uploads/seed --approve-as admin-2
+```
+
+## Changing the AI API
+Everything provider-specific is in `app/answer_provider.py`, `app/own_search.py` and the first block of `.env`.
+
+- **Search method:** `ANSWER_PROVIDER=own` (default) or `filesearch` for Gemini API File Search, the first version. Run `scripts.reindex` after switching.
+
+- **New key or new model, still Gemini:** edit `GEMINI_API_KEY` / `ANSWER_MODEL` / `CLASSIFIER_MODEL` in `.env` and restart. A new `EMBEDDING_MODEL`, or a new key with `filesearch` (its store belongs to the key's project), also needs a rebuilt index:
+  ```bash
+  .venv/Scripts/python -m scripts.reindex
+  ```
+- **Different provider:** write a class with the four methods of `AnswerProvider` (`index_paper`, `remove_paper`, `classify`, `answer`), return it from `get_provider()`, then run `scripts.reindex`. Nothing else changes. `answer` must return the retrieved chunks with `paper_id`, page, and text, plus which answer segments they support: the app refuses any answer without them.
+
+Checks against the real API (run these yourself, they spend quota):
+```bash
+.venv/Scripts/python -m scripts.spike         # File Search: latency, citations, page numbers, quotes
+.venv/Scripts/python -m scripts.try_chat      # one real conversation through the chat API
+.venv/Scripts/python -m scripts.eval          # 32 labelled cases: routing, latency, and every cited sentence judged against its page
+.venv/Scripts/python -m scripts.diagnose_followup  # why a follow-up gets refused: variants x trials, JSON in uploads/
+.venv/Scripts/python -m scripts.load_test 20 3  # 20 users at once with a fake 16 s AI: server overhead per request, no API calls
+```
+
+## Auth
+With `DEV_LOGIN=true` (the default, for local work) the header `X-Dev-User` picks one of three users:
+
+| ID | Role |
+|---|---|
+| `user-1` | User |
+| `admin-1` | Admin |
+| `admin-2` | Admin |
+
+Two admins exist so a paper can be approved by an admin other than its uploader.
+
+With `DEV_LOGIN=false` it only accepts a JWT in `Authorization: Bearer ...`, verified against `JWT_JWKS_URL`. There are no accounts in this service: the user id comes from `JWT_USER_CLAIM`, and a `JWT_ROLE_CLAIM` equal to `JWT_ADMIN_ROLE` means admin.
+
+## Privacy
 - Message text, conversation titles, and report copies are AES-256-GCM encrypted in the database with `MESSAGE_KEY`.
 - Conversations are owner-only. Admins see chat text only inside a report: a masked copy with no user id.
 - Chat text is never logged.
-- `scripts.daily_job` deletes conversations 6 months after their last message (FR-32).
+- `scripts.daily_job` deletes conversations 6 months after their last message.
 
 ## Operations
 ```bash
@@ -128,12 +137,12 @@ Any provider error returns 503 with a resend message and stores nothing.
 .venv/Scripts/python -m scripts.load_branches cabang.csv  # branch data for the emergency card: name,address,lat,lon,phone_clinic,phone_igd
 ```
 
-## Production
+## Docker
 ```bash
 docker build -t klinik-chatbot .
 docker run -p 8000:8000 --env-file .env -v chatbot-uploads:/srv/uploads klinik-chatbot
 ```
-The container runs the migrations, then the API on port 8000. Put it behind HTTPS. Required in `.env`: `DATABASE_URL`, `GEMINI_API_KEY` (on the free tier Google may use the content and human reviewers may read it, see HANDOFF.md section 5), `DEV_LOGIN=false`, `JWT_JWKS_URL`, `MESSAGE_KEY`; see `.env.example` for the rest. With `DEV_LOGIN=false` the app refuses to start if one of those is missing. The upload volume and the database both need backups: together they are the corpus.
+The container runs the migrations, then the API on port 8000. With `DEV_LOGIN=false` the app refuses to start unless `GEMINI_API_KEY`, `JWT_JWKS_URL` and `MESSAGE_KEY` are set. Set `DATABASE_URL` too, or it looks for the local Postgres; see `.env.example`. Never expose it with `DEV_LOGIN=true`: that login has no password.
 
 ## Tests
 ```bash
@@ -155,12 +164,12 @@ Autogenerate writes encrypted columns as `app.privacy.EncryptedText()`; change t
 - `app/models.py`: tables
 - `app/auth.py`: JWT verification, dev login
 - `app/privacy.py`: masking and encryption at rest
-- `app/answer_provider.py`: the answer interface (NFR-10), the classifier, and the Gemini File Search version
+- `app/answer_provider.py`: the answer interface, the classifier, and the Gemini File Search version
 - `app/own_search.py`: the default search, the drafting, and the claim checks
 - `app/pdf_text.py`: passages from a PDF, quote matching, page images
 - `app/guardrails.py`: emergency keywords, canned message defaults, consent check, branch lookup
 - `app/chat.py`: conversations and the answer pipeline
-- `app/feedback.py`: consent, the lay/technical mode (`PUT /language-mode`, FR-22), ratings, reports (user side)
+- `app/feedback.py`: consent, the lay/technical mode (`PUT /language-mode`), ratings, reports (user side)
 - `app/papers.py`: admin corpus endpoints
 - `app/admin.py`: admin reports, canned messages, statistics
 - `app/stats.py`: counters

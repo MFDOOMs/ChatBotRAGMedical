@@ -1,4 +1,4 @@
-"""Why does the FR-07 follow-up get falsely refused? (Eval 3: "Kalau untuk lansia bagaimana?" -> no_reference.)
+"""Why does the follow-up get falsely refused? (Eval 3: "Kalau untuk lansia bagaimana?" -> no_reference.)
 
 Builds the same history the app would (first question answered through chat.respond), then runs the answer step
 without the app's retry, TRIALS times per variant, and prints what each attempt came back as:
@@ -8,7 +8,7 @@ without the app's retry, TRIALS times per variant, and prints what each attempt 
 Each attempt is one of: token (model said TIDAK_ADA_REFERENSI), no_chunks (skipped retrieval), no_support
 (retrieved but grounded nothing), grounded. The rewrites themselves are printed too.
 
-Content is printed and saved on purpose: this is a dev tool on made-up questions, not the app's logs (NFR-04).
+Content is printed and saved on purpose: this is a dev tool on made-up questions, not the app's logs.
 Costs about 1 + 1 + 4 * TRIALS Gemini calls (13 at TRIALS=3), nothing is written to the database.
 Usage: .venv/Scripts/python -m scripts.diagnose_followup [trials]"""
 import json

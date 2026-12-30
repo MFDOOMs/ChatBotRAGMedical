@@ -1,5 +1,5 @@
-"""FR-01 / FR-02: who is calling and with which role. Accounts belong to the clinic app's account module (K-08):
-this service only verifies its JWT. DEV_LOGIN=true additionally accepts the X-Dev-User header for local work."""
+"""Who is calling and with which role. Accounts live outside this service:
+it only verifies its JWT. DEV_LOGIN=true additionally accepts the X-Dev-User header for local work."""
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -18,7 +18,7 @@ class User:
 
 DEV_USERS = {
     "user-1": User("user-1", "Pengguna Demo", "pengguna"),
-    # Two admins so "approved by a different admin" (FR-30) can be exercised.
+    # Two admins so "approved by a different admin" can be exercised.
     "admin-1": User("admin-1", "Admin Satu", "admin"),
     "admin-2": User("admin-2", "Admin Dua", "admin"),
 }
@@ -40,7 +40,7 @@ def _from_token(token: str) -> User:
         options={"require": ["exp", settings.jwt_user_claim], "verify_aud": bool(settings.jwt_audience)},
     )
     role = "admin" if claims.get(settings.jwt_role_claim) == settings.jwt_admin_role else "pengguna"
-    return User(str(claims[settings.jwt_user_claim]), "", role)  # the name is never needed here (NFR-04)
+    return User(str(claims[settings.jwt_user_claim]), "", role)  # the name is never needed here
 
 
 def current_user(authorization: str | None = Header(default=None),

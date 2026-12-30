@@ -1,9 +1,9 @@
-"""Replace the local copy of the clinic branch data (D-10) used by the emergency card (FR-11).
+"""Replace the local copy of the clinic branch data used by the emergency card.
 
 Usage: .venv/Scripts/python -m scripts.load_branches <branches.csv>
 CSV columns (header row required): name,address,lat,lon,phone_clinic,phone_igd
-The first row is the fallback branch when the user shares no location. The source of truth is the clinic
-app's branch master data (Superadmin); rerun this whenever it changes."""
+The first row is the fallback branch when the user shares no location. Rerun
+this whenever the branch data changes."""
 import csv
 import sys
 

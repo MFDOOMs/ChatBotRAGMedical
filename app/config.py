@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     answer_retries: int = 1  # extra attempts when no part of an answer has a valid source (not when refused); 0 turns it off
 
     upload_dir: str = "uploads/papers"
-    max_pdf_bytes: int = 20 * 1024 * 1024  # FR-26
+    max_pdf_bytes: int = 20 * 1024 * 1024
     daily_question_limit: int = 100  # per user; caps what one account can spend on the paid API
 
     # --- Auth. DEV_LOGIN=true accepts the X-Dev-User header and must be false in production.
@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     jwt_admin_role: str = "admin_chatbot"  # value of the role claim that means Admin Chatbot
 
     message_key: str = ""  # base64 of 32 random bytes; encrypts chat content at rest. Required when DEV_LOGIN is off.
-    cors_origins: str = ""  # comma-separated origins of the clinic app's frontend; empty = same-origin only
+    cors_origins: str = ""  # comma-separated origins of a separate frontend; empty = same-origin only
 
 
 settings = Settings()

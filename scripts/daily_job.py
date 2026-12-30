@@ -1,9 +1,9 @@
-"""Retention job (FR-32, UC-17). Schedule it once a day (Cloud Scheduler, cron, or Windows Task Scheduler).
+"""Retention job. Schedule it once a day (Cloud Scheduler, cron, or Windows Task Scheduler).
 
 Usage: .venv/Scripts/python -m scripts.daily_job
 
 - Conversations are deleted 6 months after their last message, with their messages, citations, traces, ratings.
-- Reports are separate copies (FR-28) and survive that while under review. A report marked "selesai" is
+- Reports are separate copies and survive that while under review. A report marked "selesai" is
   deleted once it is 6 months old itself, so the reported text does not outlive the history it came from.
 Statistics are unaffected: they are counters written at event time. Prints counts only, never content."""
 from datetime import datetime, timezone

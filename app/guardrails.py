@@ -1,4 +1,4 @@
-"""Checks that run before retrieval (FR-09, FR-10, FR-11), the canned messages (D-12), and emergency contacts (D-10)."""
+"""Checks that run before retrieval, the canned messages, and emergency contacts."""
 import math
 import re
 
@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Branch, CannedMessage, UserProfile
 
-# FR-11: instant, no network. Errs toward showing the card: an educational question that mentions
-# one of these phrases also gets the emergency card instead of an answer (NFR-02 wants 100% emergency recall).
+# Instant, no network. Errs toward showing the card: an educational question that mentions
+# one of these phrases also gets the emergency card instead of an answer (missing a real emergency is the worse error).
 EMERGENCY_PATTERNS = [
     r"nyeri dada", r"sakit dada", r"dada (terasa )?(sesak|tertekan|terhimpit|tertindih)",
     r"sesak na[fp]as", r"(susah|sulit|tidak bisa|gak bisa|ga bisa|nggak bisa) (bernapas|bernafas|na[fp]as)",
@@ -54,7 +54,7 @@ DIAGNOSIS = (
     "Chatbot ini hanya memberi edukasi kesehatan umum dan tidak dapat memberikan diagnosis, resep, "
     "atau anjuran dosis obat. Untuk kondisi pribadi Anda, silakan konsultasi dengan dokter atau tenaga kesehatan."
 )
-NO_REFERENCE = "Referensi untuk pertanyaan ini belum tersedia."  # exact wording from FR-13
+NO_REFERENCE = "Referensi untuk pertanyaan ini belum tersedia."
 ERROR = "Terjadi kesalahan saat mencari jawaban. Silakan kirim ulang pertanyaan Anda."
 DISCLAIMER = (
     "Layanan ini bersifat edukasi dan bukan pengganti konsultasi dengan tenaga kesehatan. Jawaban hanya bersumber "
@@ -83,22 +83,22 @@ def canned(db: Session, kind: str) -> tuple[str, int]:
 
 
 def consent_accepted(db: Session, user_id: str) -> bool:
-    """FR-03: the user accepted the disclaimer and privacy policy versions currently in force."""
+    """The user accepted the disclaimer and privacy policy versions currently in force."""
     profile = db.get(UserProfile, user_id)
     return profile is not None and (profile.disclaimer_version, profile.privacy_version) == (
         canned(db, "disclaimer")[1], canned(db, "privacy")[1])
 
 
 def language_mode(db: Session, user_id: str) -> str:
-    """FR-22: the user's explanation style, "awam" until they pick one."""
+    """The user's explanation style, "awam" until they pick one."""
     profile = db.get(UserProfile, user_id)
     return profile.language_mode if profile else "awam"
 
 
 def emergency_contacts(db: Session, lat: float | None, lon: float | None) -> dict:
-    """FR-11: nearest branch by the user's location; 119 is always there, also when no branch data is loaded.
+    """Nearest branch by the user's location; 119 is always there, also when no branch data is loaded.
     shortcut: without a location the first branch is used; switch to the account's "cabang utama" once the
-    account module exposes it (D-01). IGD opening hours are not modelled until the clinic confirms them (K-06)."""
+    account module exposes it. IGD opening hours are not modelled."""
     contacts = {"phone_national": "119"}
     branches = db.scalars(select(Branch).order_by(Branch.id)).all()
     if branches:

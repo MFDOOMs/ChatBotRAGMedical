@@ -1,5 +1,5 @@
-"""Corpus management for Admin Chatbot: upload (FR-26), approval by another admin (FR-30), edit / deactivate /
-activate / delete (FR-27), and the 2-year review (FR-31)."""
+"""Corpus management: upload, approval by another admin, edit / deactivate /
+activate / delete, and the 2-year review."""
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -18,7 +18,7 @@ from app.db import get_db
 from app.models import Paper, PaperPage
 
 router = APIRouter(prefix="/admin/papers", tags=["admin: papers"])
-REVIEW_AFTER = timedelta(days=730)  # FR-31
+REVIEW_AFTER = timedelta(days=730)
 
 
 class PaperOut(BaseModel):
@@ -109,7 +109,7 @@ def store_paper(db: Session, data: bytes, meta: dict, uploader: str) -> tuple[Pa
 
 
 def approve(db: Session, paper: Paper, approver: str, provider: AnswerProvider) -> None:
-    """FR-30. Shared by the approve route and scripts.ingest."""
+    """Shared by the approve route and scripts.ingest."""
     _require_status(paper, "pending")
     if paper.uploaded_by == approver:
         raise HTTPException(403, "Paper harus ditinjau Admin Chatbot selain pengunggah")
@@ -153,7 +153,7 @@ def upload_paper(
 
 @router.get("", response_model=list[PaperOut])
 def list_papers(review_due: bool = False, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """review_due=true: approved papers whose last review is 2 or more years ago (FR-31)."""
+    """review_due=true: approved papers whose last review is 2 or more years ago."""
     q = select(Paper).where(Paper.status != "deleted").order_by(Paper.id.desc())
     if review_due:
         q = q.where(Paper.status == "approved", Paper.last_reviewed_at <= datetime.now(timezone.utc) - REVIEW_AFTER)
@@ -162,7 +162,7 @@ def list_papers(review_due: bool = False, admin: User = Depends(require_admin), 
 
 @router.get("/{paper_id}/pdf")
 def download_pdf(paper_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """The reviewing admin has to read the paper before approving it (FR-30)."""
+    """The reviewing admin has to read the paper before approving it."""
     paper = _get(db, paper_id)
     return FileResponse(paper.pdf_path, media_type="application/pdf", filename=f"paper-{paper.id}.pdf")
 
@@ -236,7 +236,7 @@ def activate_paper(
 
 @router.post("/{paper_id}/review", response_model=PaperOut)
 def mark_reviewed(paper_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """FR-31: the paper was re-checked and stays active. Not fit any more: deactivate it instead."""
+    """The paper was re-checked and stays active. Not fit any more: deactivate it instead."""
     paper = _get(db, paper_id)
     _require_status(paper, "approved")
     paper.last_reviewed_at = datetime.now(timezone.utc)
@@ -251,7 +251,7 @@ def delete_paper(
     db: Session = Depends(get_db),
     provider: AnswerProvider = Depends(get_provider),
 ):
-    """FR-27. The PDF, its page text, and its index entry go; the metadata row stays (status "deleted")
+    """The PDF, its page text, and its index entry go; the metadata row stays (status "deleted")
     because citations in users' history still point at it."""
     paper = _get(db, paper_id)
     if paper.status == "approved":

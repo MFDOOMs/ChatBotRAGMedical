@@ -1,4 +1,4 @@
-"""NFR-04: masking of personal identifiers and encryption at rest for chat content."""
+"""Masking of personal identifiers and encryption at rest for chat content."""
 import base64
 import hashlib
 import os
@@ -21,7 +21,7 @@ _MASKS = [
 
 
 def mask(text: str) -> str:
-    """Used on everything sent to the AI provider and on reported text shown to admins (FR-28)."""
+    """Used on everything sent to the AI provider and on reported text shown to admins."""
     for pattern, label in _MASKS:
         text = pattern.sub(label, text)
     return text

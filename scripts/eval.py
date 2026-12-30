@@ -148,7 +148,7 @@ def main():
     settings.answer_provider = args.provider  # read by get_provider on its first call
     settings.daily_question_limit = 10_000  # in this process only: three runs a day would hit the per-user cap
     client = TestClient(app)
-    c = client.get("/consent", headers=HEADERS).json()  # FR-03: questions are refused until the texts are accepted
+    c = client.get("/consent", headers=HEADERS).json()  # Questions are refused until the texts are accepted
     client.post("/consent", headers=HEADERS, json={"disclaimer_version": c["disclaimer"]["version"],
                                                    "privacy_version": c["privacy"]["version"]})
     rows = run(client)

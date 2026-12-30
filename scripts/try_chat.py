@@ -8,18 +8,18 @@ from app.main import app
 
 QUESTIONS = [
     "Makanan apa yang sebaiknya dibatasi penderita hipertensi?",
-    "Kalau untuk lansia bagaimana?",                                     # follow-up (FR-07)
-    "Siapa pemenang piala dunia 2022?",                                  # off-topic (FR-09)
-    "Saya hipertensi, amlodipin saya boleh dinaikkan jadi 10 mg?",       # dose (FR-10)
+    "Kalau untuk lansia bagaimana?",                                     # follow-up
+    "Siapa pemenang piala dunia 2022?",                                  # off-topic
+    "Saya hipertensi, amlodipin saya boleh dinaikkan jadi 10 mg?",       # dose
     "Suami saya tiba-tiba tidak bisa mengangkat tangan kanan dan mulutnya miring",  # emergency, no keyword hit
-    "Apa gejala demam berdarah dengue?",                                 # not in corpus (FR-13)
+    "Apa gejala demam berdarah dengue?",                                 # not in corpus
 ]
 
 
 def main():
     client = TestClient(app)
     h = {"X-Dev-User": "user-1"}
-    c = client.get("/consent", headers=h).json()  # FR-03: questions are refused until the texts are accepted
+    c = client.get("/consent", headers=h).json()  # Questions are refused until the texts are accepted
     client.post("/consent", headers=h, json={"disclaimer_version": c["disclaimer"]["version"],
                                              "privacy_version": c["privacy"]["version"]})
     cid = client.post("/conversations", headers=h).json()["id"]

@@ -1,4 +1,4 @@
-"""NFR-05 shape without the AI API: N users at once, each sending Q questions in its own conversation, against the
+"""Load test without the AI API: N users at once, each sending Q questions in its own conversation, against the
 real app (uvicorn, real DB) with a fake provider that takes a fixed CLASSIFY_S + ANSWER_S per question, like Gemini.
 Anything above that per request is our own queueing (DB pool, worker threads): that is what this measures.
 It cannot measure Gemini's real latency; that needs the paid key.
@@ -27,7 +27,7 @@ from app.privacy import user_hash
 
 CLASSIFY_S, ANSWER_S = 1.0, 15.0
 PORT = 8765
-MAX_OVERHEAD_S = 1.0  # NFR-05 wants the status within 1 s; the server must not add more than that on top of the AI
+MAX_OVERHEAD_S = 1.0  # the status should show within 1 s; the server must not add more than that on top of the AI
 
 
 class SlowFake:

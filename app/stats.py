@@ -1,4 +1,4 @@
-"""D-13 counters, bumped when the event happens (never recomputed from chat history, which FR-32 deletes)."""
+"""Counters, bumped when the event happens (never recomputed from chat history, which gets deleted after 6 months)."""
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session

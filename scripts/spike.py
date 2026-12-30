@@ -1,4 +1,4 @@
-"""P2 spike: does File Search give us what FR-13/15/16 and NFR-01/05 need?
+"""Spike: does File Search give us refusals, citations, page quotes and usable latency?
 Asks questions against the seeded store and reports, per question: latency, the answer, and for each grounding chunk
 whether page_number, custom_metadata (paper_id) and chunk text come back, plus whether the chunk text actually
 appears on that page of our own PyMuPDF text (the quote check).
@@ -23,7 +23,7 @@ QUESTIONS = [
     "Apa faktor risiko hipertensi di Indonesia?",
     "Apakah olahraga bisa menurunkan tekanan darah?",
     "Apakah garam pengganti aman dan efektif untuk menurunkan tekanan darah?",
-    # Not in corpus: should come back without grounding (FR-13)
+    # Not in corpus: should come back without grounding
     "Apa gejala demam berdarah dengue?",
 ]
 

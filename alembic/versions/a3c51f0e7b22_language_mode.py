@@ -1,4 +1,4 @@
-"""FR-22 language mode on the user profile
+"""Language mode on the user profile
 
 Revision ID: a3c51f0e7b22
 Revises: f808e2a33027
