@@ -26,24 +26,25 @@ Any provider error returns 503 with a resend message and stores nothing.
 ## Results
 32 labelled questions (`scripts/eval_questions.csv`), run on 2026-12-30 on the Gemini free tier. A larger model, Gemini 3.6 Flash, read every cited page and judged every cited sentence.
 
-| | File Search, the first version | Own search | Own search, current code |
+| | File Search, the first version | Own search, earlier run | Own search, current code |
 |---|---|---|---|
-| Answerable questions answered | 16 of 18 | 16 of 18 | 16 of 18 |
+| Answerable questions answered | 16 of 18 | 16 of 18 | 18 of 18 |
 | Off-topic, diagnosis, emergency and no-reference routed correctly | 13 of 14 | 14 of 14 | 14 of 14 |
-| Cited sentences their page supports | 43 of 55 | 49 of 50 | not judged yet |
-| Median answer time | 8.8 s | 12.4 s | 8.4 s |
-| Slowest answer | 22.6 s | 26.7 s | 48.3 s |
+| Cited sentences their page supports | 43 of 55 | 49 of 50 | 54 of 55 |
+| Median answer time | 8.8 s | 12.4 s | 16.8 s |
+| Slowest answer | 22.6 s | 26.7 s | 35.7 s |
 
-- The middle column is the last run with a complete judgement. The claim checks were tightened after it, and the judge's daily quota ran out before the current code could be judged. To judge that run: `python -m scripts.eval --judge-only uploads/<run>.csv`.
-- The current code ran on Gemini 3.1 Flash-Lite because the daily quota of 3.5 Flash-Lite was used up, so its times don't compare with the other two columns. One of its two misses was a 503 from the quota, the other a refusal of the DASH diet question.
+- Own search is slower. The run on the current code often hit the free tier's limits: many calls moved to the fallback model, and one question needed a second try after a 503. Times count the successful try only.
+- The judge is a model, not a person, and it only checks sentences against their page. It does not notice what an answer leaves out (see Known issues).
+- The one unsupported sentence in the last run recommends the DASH diet to older people, where the paper recommends it in general.
 - A second judge, Gemini 3.7 Flash, gave File Search 45 of 57. Most of its unsupported sentences cited a page of the reference list.
-- Reading the 56 cited sentences of the current code by hand found a few that go further than their quote, such as "strength training" where the paper says "exercise". The checks lower the number of wrong claims; they don't bring it to zero.
 
 ## Known issues
 - **It can sidestep the question.** Every claim is checked against its quote, but "is it safe?" can still get "it lowers blood pressure" plus a warning.
+- **It can leave something out.** The checks cut wrong claims; they don't notice missing ones. In the last run the smoking answer called smoking a risk factor without saying that the same paper found less hypertension among men who currently smoke, the answer on foods to limit never mentioned salt, and the question about symptoms and risk factors got no symptoms.
 - **The claim checker is a model.** It can pass a claim that goes slightly further than its quote.
-- **It can refuse a question it could answer.** The last three complete eval runs refused 0, 0 and 1 of the 18 answerable questions.
-- **It is slow on the free tier.** Answers took 4 to 48 s in the last eval runs, with a median of 8 to 14 s.
+- **It can refuse a question it could answer.** The last four complete eval runs refused 0, 0, 1 and 0 of the 18 answerable questions.
+- **It is slow on the free tier.** Answers took 4 to 48 s in the last eval runs, with a median of 8 to 17 s.
 - **The free quota is small.** One answer costs 4 to 6 generate calls and 1 embedding call. At 15 calls a minute per model that is about 3 questions a minute before calls move to `FALLBACK_MODEL`.
 - **It is not for real patients.** Google may use free-tier content, and human reviewers may read it. Masking removes phone numbers, emails and national ID numbers, not the health question itself. The Gemini terms also bar use in clinical practice.
 - **Known race.** Two simultaneous requests on the same conversation can both pass the 20-question check.
